@@ -112,7 +112,7 @@ def build_stocks(sectors):
         }
         leaders.append(stock)
 
-    leaders = sorted(leaders, key=lambda item: item["score"], reverse=True)[:20]
+    leaders = sorted(leaders, key=lambda item: item["score"], reverse=True)[:30]
     return leaders
 
 
@@ -128,7 +128,7 @@ def build_global_markets():
 def main():
     sectors = build_sectors()
     leaders = build_stocks(sectors)
-    picks = leaders[:5]
+    picks = leaders[:10]
     data = {
         "updatedAt": datetime.now().isoformat(timespec="seconds"),
         "indices": build_indices(),

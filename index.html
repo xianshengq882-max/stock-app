@@ -108,6 +108,23 @@
             </div>
             <span id="pickCount">0只</span>
           </div>
+          <div class="sub-nav pick-tools">
+            <button class="chip active" data-pick-limit="5">5只</button>
+            <button class="chip" data-pick-limit="10">10只</button>
+            <button class="chip" data-pick-limit="3">3只</button>
+          </div>
+          <section class="chart-panel">
+            <div class="panel-title">
+              <h2 id="chartTitle">精选图表</h2>
+              <span id="chartSubTitle">分时 / K线</span>
+            </div>
+            <div class="sub-nav chart-tabs">
+              <button class="chip active" data-chart-mode="intraday">分时</button>
+              <button class="chip" data-chart-mode="kline">K线</button>
+            </div>
+            <canvas id="stockChart" width="680" height="360" aria-label="股票图表"></canvas>
+            <p class="chart-note">真实接口提供 intraday 或 kline 字段时显示真实图；没有时用涨跌幅生成走势示意。</p>
+          </section>
           <div class="pick-list" id="pickList"></div>
           <section class="panel">
             <div class="panel-title">

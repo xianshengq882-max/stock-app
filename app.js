@@ -37,6 +37,9 @@ let marketData = structuredClone(sampleData);
 let selectedStock = marketData.leaders[0];
 let sectorSort = "hot";
 let leaderFilter = "all";
+let pickLimit = 5;
+let chartMode = "intraday";
+let chartStock = marketData.leaders[0];
 const journal = JSON.parse(localStorage.getItem("stock-journal") || "[]");
 
 const $ = (selector) => document.querySelector(selector);
@@ -178,7 +181,7 @@ function getDailyPicks() {
     .map((stock) => ({ ...stock, pickScore: stock.pickScore ?? recommendationScore(stock), reasons: stock.reasons || pickReasons(stock) }))
     .filter((stock) => stock.pickScore >= 68 && (stock.risk ?? 60) >= 50 && stock.flow >= 0)
     .sort((a, b) => b.pickScore - a.pickScore)
-    .slice(0, 5);
+    .slice(0, pickLimit);
 }
 
 function findStock(codeOrName) {
@@ -214,13 +217,134 @@ function renderDailyPicks() {
   $("#pickCount").textContent = `${picks.length}只`;
   $("#pickList").innerHTML = picks.map(pickCard).join("");
   $("#homePickList").innerHTML = picks.map(pickCard).join("");
+  chartStock = findStock(chartStock?.code) || picks[0] || chartStock;
   $$(".pick-card").forEach((row) => {
     row.addEventListener("click", () => {
-      selectedStock = findStock(row.dataset.code) || selectedStock;
-      showView("analyze");
-      renderAnalysis();
+      chartStock = findStock(row.dataset.code) || chartStock;
+      selectedStock = chartStock;
+      renderChart();
     });
   });
+  renderChart();
+}
+
+function fallbackIntraday(stock) {
+  const base = Number(stock.price || 10) / (1 + Number(stock.change || 0) / 100);
+  const points = [];
+  const count = 48;
+  for (let i = 0; i < count; i += 1) {
+    const progress = i / (count - 1);
+    const wave = Math.sin(progress * Math.PI * 3) * 0.004 + Math.cos(progress * Math.PI * 7) * 0.002;
+    const drift = Number(stock.change || 0) / 100 * progress;
+    points.push({ time: i, price: Number((base * (1 + drift + wave)).toFixed(2)) });
+  }
+  return points;
+}
+
+function fallbackKline(stock) {
+  const close = Number(stock.price || 10);
+  const change = Number(stock.change || 0) / 100;
+  const start = close / (1 + change || 1);
+  const rows = [];
+  let last = start * 0.94;
+  for (let i = 0; i < 30; i += 1) {
+    const progress = i / 29;
+    const trend = start + (close - start) * progress;
+    const noise = Math.sin(i * 1.7) * close * 0.012;
+    const open = last;
+    const end = i === 29 ? close : trend + noise;
+    const high = Math.max(open, end) * (1 + 0.012 + (i % 3) * 0.002);
+    const low = Math.min(open, end) * (1 - 0.012 - (i % 2) * 0.002);
+    rows.push({ date: `${i + 1}`, open, high, low, close: end });
+    last = end;
+  }
+  return rows;
+}
+
+function drawGrid(ctx, width, height, padding) {
+  ctx.strokeStyle = "#eeeeee";
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i += 1) {
+    const y = padding + ((height - padding * 2) / 4) * i;
+    ctx.beginPath();
+    ctx.moveTo(padding, y);
+    ctx.lineTo(width - padding, y);
+    ctx.stroke();
+  }
+}
+
+function drawIntraday(ctx, stock, width, height, padding) {
+  const data = stock.intraday?.length ? stock.intraday : fallbackIntraday(stock);
+  const prices = data.map((item) => Number(item.price));
+  const min = Math.min(...prices);
+  const max = Math.max(...prices);
+  const span = max - min || 1;
+  const color = Number(stock.change || 0) >= 0 ? "#d93025" : "#168a4a";
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  data.forEach((item, index) => {
+    const x = padding + ((width - padding * 2) / (data.length - 1 || 1)) * index;
+    const y = height - padding - ((Number(item.price) - min) / span) * (height - padding * 2);
+    if (index === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+}
+
+function drawKline(ctx, stock, width, height, padding) {
+  const data = stock.kline?.length ? stock.kline : fallbackKline(stock);
+  const highs = data.map((item) => Number(item.high));
+  const lows = data.map((item) => Number(item.low));
+  const min = Math.min(...lows);
+  const max = Math.max(...highs);
+  const span = max - min || 1;
+  const plotWidth = width - padding * 2;
+  const candleGap = plotWidth / data.length;
+  const candleWidth = Math.max(4, candleGap * 0.56);
+
+  data.forEach((item, index) => {
+    const open = Number(item.open);
+    const close = Number(item.close);
+    const high = Number(item.high);
+    const low = Number(item.low);
+    const x = padding + candleGap * index + candleGap / 2;
+    const yHigh = height - padding - ((high - min) / span) * (height - padding * 2);
+    const yLow = height - padding - ((low - min) / span) * (height - padding * 2);
+    const yOpen = height - padding - ((open - min) / span) * (height - padding * 2);
+    const yClose = height - padding - ((close - min) / span) * (height - padding * 2);
+    const color = close >= open ? "#d93025" : "#168a4a";
+
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x, yHigh);
+    ctx.lineTo(x, yLow);
+    ctx.stroke();
+    ctx.fillRect(x - candleWidth / 2, Math.min(yOpen, yClose), candleWidth, Math.max(2, Math.abs(yClose - yOpen)));
+  });
+}
+
+function renderChart() {
+  const canvas = $("#stockChart");
+  if (!canvas || !chartStock) return;
+  const ctx = canvas.getContext("2d");
+  const width = canvas.width;
+  const height = canvas.height;
+  const padding = 28;
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, height);
+  drawGrid(ctx, width, height, padding);
+  if (chartMode === "kline") drawKline(ctx, chartStock, width, height, padding);
+  else drawIntraday(ctx, chartStock, width, height, padding);
+
+  ctx.fillStyle = "#74777d";
+  ctx.font = "22px Arial";
+  ctx.fillText(chartMode === "kline" ? "K线" : "分时", padding, 30);
+  $("#chartTitle").textContent = `${chartStock.name} ${chartMode === "kline" ? "K线图" : "分时图"}`;
+  $("#chartSubTitle").textContent = `${chartStock.code || ""} · ${pct(chartStock.change || 0)}`;
 }
 
 function renderLeaders() {
@@ -403,6 +527,20 @@ function bindEvents() {
     leaderFilter = btn.dataset.leaderFilter;
     $$("[data-leader-filter]").forEach((item) => item.classList.toggle("active", item === btn));
     renderLeaders();
+  });
+  $(".pick-tools").addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-pick-limit]");
+    if (!btn) return;
+    pickLimit = Number(btn.dataset.pickLimit);
+    $$("[data-pick-limit]").forEach((item) => item.classList.toggle("active", item === btn));
+    renderDailyPicks();
+  });
+  $(".chart-tabs").addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-chart-mode]");
+    if (!btn) return;
+    chartMode = btn.dataset.chartMode;
+    $$("[data-chart-mode]").forEach((item) => item.classList.toggle("active", item === btn));
+    renderChart();
   });
   $$("#scoreForm input").forEach((input) => input.addEventListener("input", renderAnalysis));
   $("#refreshBtn").addEventListener("click", loadRemoteData);
