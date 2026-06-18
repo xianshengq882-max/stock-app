@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#151515" />
+    <title>资金龙头雷达</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="app-header">
+        <div>
+          <h1>资金龙头雷达</h1>
+          <p id="dataStatus">样例行情 · 可接真实数据源</p>
+        </div>
+        <button class="tool-btn" id="refreshBtn" aria-label="刷新行情">↻</button>
+      </header>
+
+      <main>
+        <section class="view active" id="view-market" aria-label="行情">
+          <div class="search-box">
+            <input id="searchInput" type="search" placeholder="输入股票代码/名称，例：000001" />
+            <button id="searchBtn">分析</button>
+          </div>
+
+          <div class="index-tape" id="indexTape"></div>
+
+          <section class="panel">
+            <div class="panel-title">
+              <h2>今日作战信号</h2>
+              <span id="marketMood">震荡偏强</span>
+            </div>
+            <div class="signal-grid">
+              <div>
+                <span>市场环境</span>
+                <strong id="marketScore">76</strong>
+              </div>
+              <div>
+                <span>外围情绪</span>
+                <strong id="globalScore">72</strong>
+              </div>
+              <div>
+                <span>主线强度</span>
+                <strong id="themeScore">84</strong>
+              </div>
+            </div>
+            <p class="signal-note" id="signalNote">只做主线板块龙头，启动期小仓试探，跌破条件就离场。</p>
+          </section>
+
+          <section class="panel">
+            <div class="panel-title">
+              <h2>自选观察</h2>
+              <span>涨跌/资金/阶段</span>
+            </div>
+            <div class="quote-list" id="watchList"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-title">
+              <h2>每日精选</h2>
+              <span>3-5 只重点观察</span>
+            </div>
+            <div class="pick-list compact" id="homePickList"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-title">
+              <h2>行情源设置</h2>
+              <span>真实数据接口</span>
+            </div>
+            <div class="data-config">
+              <label>
+                接口地址
+                <input id="apiUrl" type="url" placeholder="https://你的接口/market.json" />
+              </label>
+              <button class="primary-btn" id="saveApiBtn">保存并拉取</button>
+              <p>接口返回 JSON 即可，字段支持：indices、sectors、leaders、watchlist、globalMarkets。</p>
+            </div>
+          </section>
+        </section>
+
+        <section class="view" id="view-sectors" aria-label="板块">
+          <div class="sub-nav">
+            <button class="chip active" data-sector-sort="hot">热度</button>
+            <button class="chip" data-sector-sort="flow">资金</button>
+            <button class="chip" data-sector-sort="change">涨幅</button>
+          </div>
+          <div class="rank-table" id="sectorTable"></div>
+        </section>
+
+        <section class="view" id="view-leaders" aria-label="龙头">
+          <div class="sub-nav">
+            <button class="chip active" data-leader-filter="all">全部</button>
+            <button class="chip" data-leader-filter="core">板块龙头</button>
+            <button class="chip" data-leader-filter="trend">趋势龙头</button>
+            <button class="chip" data-leader-filter="middle">中军股</button>
+          </div>
+          <div class="leader-board" id="leaderBoard"></div>
+        </section>
+
+        <section class="view" id="view-picks" aria-label="精选">
+          <div class="pick-header">
+            <div>
+              <h2>每日精选</h2>
+              <p>按基本面、资金、量能、热点、龙头强度、风险过滤排序</p>
+            </div>
+            <span id="pickCount">0只</span>
+          </div>
+          <div class="pick-list" id="pickList"></div>
+          <section class="panel">
+            <div class="panel-title">
+              <h2>筛选逻辑</h2>
+              <span>纪律优先</span>
+            </div>
+            <ul class="logic-list">
+              <li>优先选择基本面不差、资金净流入、量能放大、属于热点板块的股票。</li>
+              <li>剔除风险分过低、资金流出、板块降温、短期明显退潮的股票。</li>
+              <li>精选结果只代表“值得观察”，不是保证上涨，也不是直接满仓买入。</li>
+            </ul>
+          </section>
+        </section>
+
+        <section class="view" id="view-analyze" aria-label="分析">
+          <section class="stock-card" id="stockCard"></section>
+
+          <form class="score-form" id="scoreForm">
+            <label>基本面<input id="basicScore" type="range" min="0" max="100" value="72" /></label>
+            <label>资金面<input id="fundScore" type="range" min="0" max="100" value="84" /></label>
+            <label>技术面<input id="techScore" type="range" min="0" max="100" value="80" /></label>
+            <label>题材热度<input id="topicScoreInput" type="range" min="0" max="100" value="88" /></label>
+            <label>风险控制<input id="riskScore" type="range" min="0" max="100" value="65" /></label>
+          </form>
+
+          <section class="panel">
+            <div class="panel-title">
+              <h2>阶段说明</h2>
+              <span id="stageLabel">启动期</span>
+            </div>
+            <ul class="logic-list" id="logicList"></ul>
+          </section>
+        </section>
+
+        <section class="view" id="view-global" aria-label="外围">
+          <div class="rank-table" id="globalTable"></div>
+        </section>
+
+        <section class="view" id="view-journal" aria-label="复盘">
+          <form class="journal-form" id="journalForm">
+            <input id="journalStock" type="text" placeholder="股票名称/代码" />
+            <select id="journalReason">
+              <option>主线板块龙头</option>
+              <option>放量突破</option>
+              <option>回踩支撑</option>
+              <option>追高冲动</option>
+              <option>朋友推荐</option>
+            </select>
+            <select id="journalResult">
+              <option>盈利</option>
+              <option>亏损</option>
+              <option>持有中</option>
+            </select>
+            <button class="primary-btn" type="submit">加入复盘</button>
+          </form>
+          <section class="panel">
+            <div class="panel-title">
+              <h2>交易习惯</h2>
+              <span>自动统计</span>
+            </div>
+            <p class="journal-summary" id="journalSummary"></p>
+            <div class="journal-list" id="journalList"></div>
+          </section>
+        </section>
+      </main>
+
+      <nav class="tabbar" aria-label="主导航">
+        <button class="tab active" data-view="market">行情</button>
+        <button class="tab" data-view="sectors">板块</button>
+        <button class="tab" data-view="leaders">龙头</button>
+        <button class="tab" data-view="picks">精选</button>
+        <button class="tab" data-view="analyze">分析</button>
+        <button class="tab" data-view="global">外围</button>
+        <button class="tab" data-view="journal">复盘</button>
+      </nav>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
